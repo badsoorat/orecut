@@ -1,0 +1,11 @@
+.build/
+dist/
+dist.noindex/
+.swiftpm/
+.DS_Store
+*.xcuserstate
+# Personal signing material must never be committed.
+*.p12
+*.p8
+*.cer
+*.pem

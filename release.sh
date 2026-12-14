@@ -1,0 +1,94 @@
+#!/bin/bash
+# Makes a OreCut release in two steps, so the notes can be read before anything is public.
+#   ./release.sh 1.0.1             prepare: tests, build, DMG, the update (a ZIP signed with the update key) and
+#                                  appcast.xml (the version list the app reads), all in dist.noindex/release-1.0.1/.
+#                                  Nothing leaves this Mac.
+#   ./release.sh 1.0.1 --publish   publish what was prepared: tag v1.0.1, push, and a GitHub release with the files.
+# Needs: release-notes/1.0.1.md (short lines starting "- "), the "OreCut Code Signing" certificate
+# (scripts/create-signing-identity.sh) and Sparkle's update key in the login keychain (Sparkle's generate_keys
+# --account orecut); for --publish, git and the GitHub CLI (gh) signed in to an account that can publish to
+# $GITHUB_REPO.
+# Every installed OreCut reads github.com/$GITHUB_REPO/releases/latest/download/appcast.xml, so the newest release's
+# appcast.xml is what they see.
+set -euo pipefail
+cd "$(dirname "$0")"
+HERE="$PWD"
+GITHUB_REPO="${GITHUB_REPO:-badsoorat/orecut}"
+SPARKLE_ACCOUNT="${SPARKLE_ACCOUNT:-orecut}"
+# Where the update's ZIP will be downloaded from; a local test points it elsewhere.
+DOWNLOAD_BASE="${DOWNLOAD_BASE:-https://github.com/$GITHUB_REPO/releases/download}"
+
+VERSION="${1:-}"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "Usage: ./release.sh 1.2.3 [--publish] (1.2.3.4 for a fix)" >&2; exit 1; }
+MODE="${2:-prepare}"
+OUT="$HERE/dist.noindex/release-$VERSION"
+NOTES="$HERE/release-notes/$VERSION.md"
+[ -f "$NOTES" ] || { echo "Write the release notes first: release-notes/$VERSION.md (lines starting \"- \")." >&2; exit 1; }
+[ -f "$HERE/release-notes/$VERSION-short.md" ] || { echo "Write the short list too: release-notes/$VERSION-short.md (a few lines starting \"- \", shown in the app after the update)." >&2; exit 1; }
+
+if [ "$MODE" = --publish ]; then
+  for f in "OreCut-$VERSION.dmg" "OreCut-$VERSION.dmg.sha256" "OreCut-$VERSION.zip" appcast.xml; do
+    [ -f "$OUT/$f" ] || { echo "$OUT/$f is missing: run ./release.sh $VERSION first." >&2; exit 1; }
+  done
+  [ -z "$(git status --porcelain)" ] || { echo "There are uncommitted changes: commit them, then prepare and publish again." >&2; exit 1; }
+  [ "$(cat "$OUT/commit")" = "$(git rev-parse HEAD)" ] || { echo "The release was prepared from another commit: prepare it again." >&2; exit 1; }
+  git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null && { echo "Tag v$VERSION already exists." >&2; exit 1; }
+  git tag -a "v$VERSION" -m "OreCut $VERSION"
+  git push origin HEAD "v$VERSION"
+  gh release create "v$VERSION" --repo "$GITHUB_REPO" --title "OreCut $VERSION" --notes-file "$NOTES" \
+    "$OUT/OreCut-$VERSION.dmg" "$OUT/OreCut-$VERSION.dmg.sha256" "$OUT/OreCut-$VERSION.zip" "$OUT/appcast.xml"
+  echo "Published: https://github.com/$GITHUB_REPO/releases/tag/v$VERSION"
+  exit 0
+fi
+[ "$MODE" = prepare ] || { echo "Usage: ./release.sh 1.2.3 [--publish]" >&2; exit 1; }
+
+# 1. Tests, then the app (signed with the certificate: an update signed otherwise would be refused) and its DMG.
+bash scripts/test.sh
+security find-identity -p codesigning | grep -qF '"OreCut Code Signing"' \
+  || { echo 'No "OreCut Code Signing" certificate in the keychain: run scripts/create-signing-identity.sh, or restore your backup.' >&2; exit 1; }
+rm -rf "$OUT"; mkdir -p "$OUT"
+VERSION="$VERSION" SIGN_IDENTITY="OreCut Code Signing" ./package.sh
+APP="$HERE/dist.noindex/OreCut.app"
+BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist")
+/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$APP/Contents/Info.plist" >/dev/null 2>&1 \
+  || { echo "build.sh has no PUBLIC_ED_KEY, so this copy could never update itself: run Sparkle's generate_keys --account $SPARKLE_ACCOUNT and put the public key it prints in build.sh." >&2; exit 1; }
+mv "dist.noindex/OreCut-$VERSION.dmg" "dist.noindex/OreCut-$VERSION.dmg.sha256" "$OUT/"
+
+# 2. The update: the app in a ZIP, signed with the update key (its public half is SUPublicEDKey inside the app).
+ZIP="$OUT/OreCut-$VERSION.zip"
+ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+SPARKLE="$(bash scripts/fetch-sparkle.sh)"
+SIGNED=$("$SPARKLE/bin/sign_update" --account "$SPARKLE_ACCOUNT" "$ZIP")   # sparkle:edSignature="…" length="…"
+"$SPARKLE/bin/sign_update" --account "$SPARKLE_ACCOUNT" --verify "$ZIP" "$(sed -E 's/.*edSignature="([^"]+)".*/\1/' <<<"$SIGNED")"
+
+# 3. appcast.xml: this version only (Sparkle installs the newest it finds), with the notes as a short list.
+NOTES_HTML=$(sed -E -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' "$NOTES" \
+  | awk '/^- /{ if (!l) print "<ul>"; l=1; print "<li>" substr($0,3) "</li>"; next } { if (l) print "</ul>"; l=0; if (NF) print "<p>" $0 "</p>" } END { if (l) print "</ul>" }')
+cat > "$OUT/appcast.xml" <<XML
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>OreCut</title>
+    <link>https://github.com/$GITHUB_REPO</link>
+    <item>
+      <title>OreCut $VERSION</title>
+      <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+      <sparkle:version>$BUILD</sparkle:version>
+      <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+$NOTES_HTML
+      ]]></description>
+      <enclosure url="$DOWNLOAD_BASE/v$VERSION/OreCut-$VERSION.zip" type="application/octet-stream" $SIGNED/>
+    </item>
+  </channel>
+</rss>
+XML
+xmllint --noout "$OUT/appcast.xml"
+git rev-parse HEAD > "$OUT/commit" 2>/dev/null || echo none > "$OUT/commit"
+[ -z "$(git status --porcelain 2>/dev/null)" ] || echo "Note: there are uncommitted changes; --publish needs them committed and the release prepared again."
+echo
+echo "Prepared OreCut $VERSION (build $BUILD) in $OUT. Nothing is published."
+ls -lh "$OUT" | awk 'NR>1 {print "  " $9 "  " $5}'
+echo "Notes:"; sed 's/^/  /' "$NOTES"
+echo "To publish: ./release.sh $VERSION --publish"

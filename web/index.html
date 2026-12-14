@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OreCut</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-play" viewBox="0 0 16 16"><path d="M4.5 2.8v10.4c0 .5.5.8.9.5l8-5.2c.4-.2.4-.8 0-1l-8-5.2c-.4-.3-.9 0-.9.5z"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 16 16"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></symbol>
+ <symbol id="i-back" viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5"/></symbol>
+ <symbol id="i-fwd" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.5h-2.5"/></symbol>
+ <symbol id="i-novid" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="m10 9.2 4.8 2.8-4.8 2.8zM3.5 3.5l17 17"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1.2"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1.2"/><rect x="9" y="9" width="4.5" height="4.5" rx="1.2"/></symbol>
+ <symbol id="i-open" viewBox="0 0 16 16"><path d="M7 3H4.2c-.7 0-1.2.5-1.2 1.2v7.6c0 .7.5 1.2 1.2 1.2h7.6c.7 0 1.2-.5 1.2-1.2V9M9.5 2.5h4v4M13.5 2.5 7.5 8.5"/></symbol>
+ <symbol id="i-remove" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M5.5 8h5"/></symbol>
+ <symbol id="i-fplus" viewBox="0 0 24 24"><path d="M2.5 6.5c0-1.1.9-2 2-2h4.6l2 2.2h8.4c1.1 0 2 .9 2 2v9.8c0 1.1-.9 2-2 2h-15c-1.1 0-2-.9-2-2zM12 10.5v6M9 13.5h6"/></symbol>
+ <symbol id="i-film" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M5.2 3v10M10.8 3v10M2.5 6.4h2.7M2.5 9.6h2.7M10.8 6.4h2.7M10.8 9.6h2.7"/></symbol>
+ <symbol id="i-prev" viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></symbol>
+ <symbol id="i-next" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5L6 12.5"/></symbol>
+ <symbol id="i-crop" viewBox="0 0 16 16"><path d="M4 1.5V12h10.5M1.5 4H12v10.5"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.2c0 .5.5.8 1 .8h4.6c.5 0 1-.3 1-.8L12 4"/></symbol>
+ <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2.5 6.5c0-1.1.9-2 2-2h4.6l2 2.2h8.4c1.1 0 2 .9 2 2v9.8c0 1.1-.9 2-2 2h-15c-1.1 0-2-.9-2-2z"/></symbol>
+ <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5 3.5 2 6.5l3 3M2 6.5h7.5a3.5 3.5 0 0 1 0 7H7"/></symbol>
+ <symbol id="i-redo" viewBox="0 0 16 16"><path d="m11 3.5 3 3-3 3M14 6.5H6.5a3.5 3.5 0 0 0 0 7H9"/></symbol>
+ <symbol id="i-down" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+ <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></symbol>
+ <symbol id="i-check" viewBox="0 0 16 16"><path d="m3 8.5 3 3 7-7"/></symbol>
+ <symbol id="i-slash" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="m4.2 11.8 7.6-7.6"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M11 3V2.5c0-.6-.4-1-1-1H3.5c-.6 0-1 .4-1 1V9c0 .6.4 1 1 1H4"/></symbol>
+ <symbol id="i-keys" viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4 7h.01M6.5 7h.01M9 7h.01M11.5 7h.01M5 10h6"/></symbol>
+</svg>
+<header id="ehead">
+ <div class="ttl"><button id="pname" type="button" class="tbtn" aria-haspopup="menu" title="Projects and folder"><span id="pnameT">OreCut</span><svg class="ic"><use href="#i-down"/></svg></button><div class="prog" title="Clips reviewed"><i><b id="progb"></b></i><span id="progt"></span></div></div>
+ <div class="clipbar" id="clipbar"><h2 id="clipTitle"></h2><span class="pill" id="clipPill"></span></div>
+ <span class="sp"></span>
+ <span id="save" role="status" aria-live="polite"></span>
+ <div class="grpb"><button id="undoB" type="button" class="btn icon" aria-label="Undo" title="Undo (⌘Z)" disabled><svg class="ic"><use href="#i-undo"/></svg></button><button id="redoB" type="button" class="btn icon" aria-label="Redo" title="Redo (⇧⌘Z)" disabled><svg class="ic"><use href="#i-redo"/></svg></button></div>
+ <button id="pickBtn" type="button" class="btn icon" aria-label="Choose the folder again" title="Choose the folder again…"><svg class="ic" viewBox="0 0 24 24"><use href="#i-folder"/></svg></button>
+ <button id="copy" type="button" class="btn pri" title="Copy the trims, crops and order as text (the final output)"><svg class="ic"><use href="#i-copy"/></svg>Copy edit list</button>
+ <input type="file" id="pick" webkitdirectory multiple hidden>
+</header>
+<main>
+ <aside aria-label="Clips">
+  <div class="segc" id="filters" role="group" aria-label="Show"></div>
+  <div id="count"></div>
+  <div id="list"></div>
+ </aside>
+ <section id="view" aria-label="Player">
+  <div class="stagewrap"><div id="stage">
+   <video id="v" playsinline preload="auto"></video>
+   <div id="crop" hidden><span class="hd" data-c="tl"></span><span class="hd" data-c="tr"></span><span class="hd" data-c="bl"></span><span class="hd" data-c="br"></span></div>
+   <div id="cropbar" class="mat" hidden><span id="cropinfo"></span><button id="cropReset" type="button" class="btn">No crop</button><button id="cropCancel" type="button" class="btn">Cancel</button><button id="cropDone" type="button" class="btn pri">Done</button></div>
+   <div id="msg">
+    <svg class="ic"><use id="msgI" href="#i-folder"/></svg>
+    <strong id="msgT">Choose a folder</strong>
+    <p id="msgP">The clips play straight from your Mac. Nothing is uploaded.</p>
+    <div class="grpb"><button id="rescan" class="btn" type="button" hidden>Look again</button><button class="btn pri" type="button" data-pick="dir">Choose folder…</button></div>
+   </div>
+  </div></div>
+  <div id="tl" aria-label="Clip timeline. Click or drag to move the playhead; drag the orange edges to trim."><div id="film"></div><div id="pend" hidden></div><div id="hov" hidden><span></span></div><div id="ph"></div></div>
+  <div class="controls">
+   <div class="grpb">
+    <button id="prev" type="button" class="btn icon" aria-label="Previous clip" title="Previous clip (↑)"><svg class="ic"><use href="#i-prev"/></svg></button>
+    <button id="back" type="button" class="btn icon" aria-label="Back 2 seconds" title="Back 2 s (←)"><svg class="ic"><use href="#i-back"/></svg></button>
+    <button id="pp" type="button" class="btn big pri" aria-label="Play" title="Play (Space)"><svg class="ic f"><use href="#i-play"/></svg></button>
+    <button id="fwd" type="button" class="btn icon" aria-label="Forward 2 seconds" title="Forward 2 s (→)"><svg class="ic"><use href="#i-fwd"/></svg></button>
+    <button id="next" type="button" class="btn icon" aria-label="Next clip" title="Next clip (↓)"><svg class="ic"><use href="#i-next"/></svg></button>
+   </div>
+   <span id="time"><b>0:00.0</b> / 0:00.0</span>
+   <select id="rate" class="btn" aria-label="Playback speed" title="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select>
+   <span class="sp"></span>
+   <div class="grpb marks">
+    <button id="in" type="button" class="btn start pri" aria-pressed="false" title="Mark where the good part starts (I)">Start <kbd>I</kbd></button>
+    <button id="out" type="button" class="btn" title="Mark where it ends and add the part (O)">End <kbd>O</kbd></button>
+    <button id="whole" type="button" class="btn" aria-label="Whole clip" title="Keep the whole clip">Whole<span class="lbl2"> clip</span></button>
+    <button id="skip" type="button" class="btn" aria-pressed="false" aria-label="Not usable" title="Mark the clip as not usable (X)"><svg class="ic"><use href="#i-slash"/></svg><span class="lbl">Not usable</span></button>
+    <button id="keysBtn" type="button" class="btn icon" aria-label="Keyboard shortcuts" aria-expanded="false" title="Keyboard shortcuts"><svg class="ic"><use href="#i-keys"/></svg></button>
+   </div>
+  </div>
+  <div id="keys" class="mat" hidden role="dialog" aria-label="Keyboard shortcuts">
+   <h3>Keyboard shortcuts</h3>
+   <dl><dt>Space</dt><dd>Play or pause</dd><dt>I · O</dt><dd>Start · End of a good part</dd><dt>← →</dt><dd>2 s back or forward (⇧ for 10 s)</dd><dt>, .</dt><dd>One frame back or forward</dd><dt>↑ ↓</dt><dd>Previous or next clip</dd><dt>⇧I · ⇧O</dt><dd>Move the selected part’s start · end to the playhead</dd><dt>[ ]</dt><dd>Previous · next part of this clip</dd><dt>X</dt><dd>Not usable</dd><dt>C</dt><dd>Crop the selected part (then arrows move it, − = resize, Return done)</dd><dt>⌘Z · ⇧⌘Z</dt><dd>Undo · Redo</dd><dt>⌥← ⌥→</dt><dd>Move a story card (when it has focus)</dd><dt>Esc</dt><dd>Cancel crop, start mark or story playback</dd></dl>
+  </div>
+  <div id="parts" aria-label="Selected part"></div>
+ </section>
+</main>
+<section id="story" aria-label="Story">
+ <button id="playStory" type="button" class="btn sbtn"><svg class="ic f"><use href="#i-play"/></svg>Play story</button><button id="stopStory" type="button" class="btn on sbtn" hidden><svg class="ic f"><use href="#i-pause"/></svg>Stop</button>
+ <div class="swrap"><div id="strip" role="list" aria-label="Story order"></div><button id="stripL" type="button" class="sarr l" tabindex="-1" aria-label="Scroll the story left" title="Scroll left" hidden><svg class="ic"><use href="#i-prev"/></svg></button><button id="stripR" type="button" class="sarr r" tabindex="-1" aria-label="Scroll the story right" title="Scroll right" hidden><svg class="ic"><use href="#i-next"/></svg></button></div>
+</section>
+<section id="home" aria-label="Projects">
+ <div class="phead"><h1 class="brand"><img src="icon-64.png" alt="" width="20" height="20">OreCut</h1><span class="sp"></span><button id="newProj" type="button" class="btn pri"><svg class="ic"><use href="#i-plus"/></svg>New project…</button></div>
+ <div class="pbody"><div id="appNote" class="note" hidden></div><div id="plist" class="pgrid"></div></div>
+</section>
+<div id="sheet" hidden><div class="dlg mat" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h3 id="dlgT"></h3><p id="dlgB"></p><p id="dlgN" class="sub"></p><div class="acts"><button type="button" class="btn" id="dlgA" data-v="a"></button><button type="button" class="btn pri" id="dlgB2" data-v="b"></button></div></div></div>
+<div id="menu" class="mat" role="menu" hidden></div>
+<div id="toast" class="mat" role="status" aria-live="polite"><span id="toastT"></span><button id="toastB" type="button" class="btn" hidden>Undo</button></div>
+<div class="sr" id="sr" aria-live="assertive"></div>
+<script src="app.js"></script>
+</body>
+</html>

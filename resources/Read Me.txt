@@ -1,0 +1,44 @@
+OreCut __VERSION__: review a folder of clips, keep the good parts, put them in story order.
+
+Install
+1. Drag OreCut onto Applications.
+2. Open OreCut from Applications.
+   If macOS says it can't check OreCut: open System Settings, then Privacy & Security, scroll down and click
+   Open Anyway. You do this once per Mac. (OreCut is signed on the Mac that built it, not by Apple.)
+
+Needs: a Mac with Apple silicon (M1 or later) and macOS 14 or later.
+
+Projects
+- Each folder of clips is a project. Click New Project (or File > New Project..., Command-O), or drag a folder from
+  Finder onto the window. OreCut finds every .mov, .mp4 and .m4v clip inside it, with its length and recording time.
+- All Projects (File > All Projects, or click the project's name at the top left) shows every project with its
+  progress. Click one to open it. Right-click a project to show it in Finder or remove it from the list.
+- Your work is saved inside each folder, in a file called orecut.json, a moment after every change. If you remove a
+  project from the list, or open the folder on another Mac, the work is still in the folder: open the folder again.
+- If a folder you open already holds saved work OreCut doesn't know, it asks: Resume, or Start fresh. Start fresh
+  keeps the old work in the folder as orecut-before-DATE.json.
+- If a project's folder has moved or its drive isn't plugged in, OreCut says so; click Find folder... to show it where.
+
+Reviewing
+- Space plays and pauses. Left and right arrows: 2 seconds (Shift: 10). Comma and full stop: one frame.
+  Up and down arrows: the previous or next clip.
+- I marks where a good part starts, O where it ends (that adds the part). Whole clip keeps all of it. X marks the
+  clip as not usable.
+- Drag a part's orange edges on the timeline to trim it. Shift-I and Shift-O move the selected part's start or end
+  to the playhead. C crops the part's frame.
+- The story strip at the bottom holds the kept parts in order: drag them to change it, and click Play story to watch.
+- Command-Z undoes, Shift-Command-Z redoes. The keyboard button lists every shortcut.
+
+The result
+- Copy edit list (or File > Copy Edit List) copies the story as text: for each part, the clip's file, start, end,
+  crop and label, plus the clips marked not usable. orecut.json in the folder holds the same list.
+
+Updates
+- OreCut checks for a new version once a day, downloads it quietly and installs it when you quit. OreCut > Check for
+  Updates... looks now; OreCut > Install Updates Automatically turns that off.
+
+Privacy
+- Your clips never leave your Mac. OreCut reads them where they are and writes only orecut.json (and its backups)
+  into the folders you open. The only thing it fetches from the internet is the update check, from GitHub.
+
+Licence: MIT. The updater is Sparkle (its licence is inside the app, in Contents/Resources/Licenses).
