@@ -57,6 +57,10 @@ sed "s/__VERSION__/$VERSION/" "resources/Read Me.txt" > "$NEW/Contents/Resources
 # The few lines shown once after an update (release-notes/VERSION-short.md); the full notes are on the release page.
 if [ -f "release-notes/$VERSION-short.md" ]; then cp "release-notes/$VERSION-short.md" "$NEW/Contents/Resources/Whats New.txt"; fi
 iconutil -c icns resources/icon/OreCut.iconset -o "$NEW/Contents/Resources/OreCut.icns"
+# The picture behind the installer window (package.sh points Finder at it). It lives in the app so that the disk image
+# needs no folder of its own for it, which a Mac set to show hidden files would show in the window.
+tiffutil -cathidpicheck resources/dmg/background.png resources/dmg/background@2x.png \
+         -out "$NEW/Contents/Resources/dmg-background.tiff" 2>/dev/null
 P="$NEW/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string io.github.badsoorat.orecut" \
   -c "Add :CFBundleName string OreCut" -c "Add :CFBundleDisplayName string OreCut" \

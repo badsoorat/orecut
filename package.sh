@@ -1,7 +1,8 @@
 #!/bin/bash
 # Packs OreCut into one file to install on other Macs: dist.noindex/OreCut-VERSION.dmg. Opening it shows a window
 # with OreCut, a shortcut to Applications, and "Install OreCut · Drag OreCut to Applications" on a warm background
-# (drawn by scripts/make-dmg-background.swift into resources/dmg/). Offline; installs nothing here.
+# (drawn by scripts/make-dmg-background.swift into resources/dmg/; build.sh puts it inside the app, so the disk image
+# holds nothing but OreCut and the shortcut). Offline; installs nothing here.
 #   ./package.sh             build first (build.sh, which takes VERSION and SIGN_IDENTITY), then pack
 #   ./package.sh --no-build  pack the app already in dist.noindex/
 # Finder lays out that window, so the first run makes macOS ask once whether Terminal may control Finder: allow it.
@@ -22,11 +23,10 @@ STAGE="$(mktemp -d "${TMPDIR:-/tmp}/orecut-dmg.XXXXXX")"
 MNT=""
 cleanup() { [ -z "$MNT" ] || hdiutil detach -quiet -force "$MNT" 2>/dev/null || true; rm -rf "$STAGE"; }
 trap cleanup EXIT
-mkdir "$STAGE/files" "$STAGE/files/.background"
+[ -f "$APP/Contents/Resources/dmg-background.tiff" ] || { echo "The app has no dmg-background.tiff: build it again with build.sh." >&2; exit 1; }
+mkdir "$STAGE/files"
 ditto "$APP" "$STAGE/files/OreCut.app"
 ln -s /Applications "$STAGE/files/Applications"
-tiffutil -cathidpicheck resources/dmg/background.png resources/dmg/background@2x.png \
-         -out "$STAGE/files/.background/background.tiff" 2>/dev/null
 
 # 1. A writable disk image, with room for the layout Finder writes into it.
 SIZE=$(( $(du -sm "$STAGE/files" | cut -f1) + 20 ))
@@ -48,7 +48,7 @@ tell application "Finder"
         set icon size of opts to 128
         set text size of opts to 13
         set shows item info of opts to false
-        set background picture of opts to file ".background:background.tiff"
+        set background picture of opts to file "OreCut.app:Contents:Resources:dmg-background.tiff"
         set extension hidden of item "OreCut.app" to true
         set position of item "OreCut.app" of container window to {170, 220}
         set position of item "Applications" of container window to {490, 220}

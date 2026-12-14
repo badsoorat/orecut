@@ -1,12 +1,15 @@
 // Draws the picture behind the disk image window: "Install OreCut" in a serif, "Drag to Applications" under it,
 // a soft gold glow where the app's icon sits, and a hand-drawn loop of an arrow pointing to the Applications folder.
 // Run on a Mac: swift scripts/make-dmg-background.swift resources/dmg  → background.png and background@2x.png
-// package.sh joins the two into one picture for normal and Retina screens (tiffutil) and lays out the window in
-// Finder. The icon spots here must match the positions in package.sh: OreCut at (170, 220), Applications at (490, 220).
+// build.sh joins the two into one picture for normal and Retina screens (tiffutil) inside the app, and package.sh
+// lays out the window in Finder. The icon spots here must match the positions in package.sh: OreCut at (170, 220), Applications at (490, 220).
 import AppKit
 
 let out = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ".")
 let W: CGFloat = 660, H: CGFloat = 380            // the window's inside, in points
+// The whole picture. Finder draws it from the top left and never stretches it, and anyone can drag a Finder window
+// bigger, so the paper goes on well past the window: a bigger window still looks finished.
+let CW: CGFloat = 2560, CH: CGFloat = 1600
 let app = CGPoint(x: 170, y: 220), apps = CGPoint(x: 490, y: 220)   // icon centres, from the top left
 
 func color(_ s: String, _ a: CGFloat = 1) -> NSColor {
@@ -16,15 +19,16 @@ func color(_ s: String, _ a: CGFloat = 1) -> NSColor {
 let paper = color("#FAF6EE"), paper2 = color("#F3EDE1"), ink = color("#2B2721"), ink2 = color("#857B6C"), gold = color("#E3A21A")
 
 func draw(scale: CGFloat) -> NSBitmapImageRep {
-    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(W * scale), pixelsHigh: Int(H * scale), bitsPerSample: 8,
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(CW * scale), pixelsHigh: Int(CH * scale), bitsPerSample: 8,
                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     let cg = NSGraphicsContext(bitmapImageRep: rep)!.cgContext                  // in pixels: rep.size is set at the end
-    cg.translateBy(x: 0, y: H * scale); cg.scaleBy(x: scale, y: -scale)          // points, from the top left
+    cg.translateBy(x: 0, y: CH * scale); cg.scaleBy(x: scale, y: -scale)          // points, from the top left
     let ctx = NSGraphicsContext(cgContext: cg, flipped: true)
     NSGraphicsContext.current = ctx
 
-    // Warm paper, a touch darker towards the bottom.
-    NSGradient(starting: paper, ending: paper2)!.draw(in: NSRect(x: 0, y: 0, width: W, height: H), angle: 90)
+    // Warm paper, a touch darker towards the window's bottom, and that darker tone from there on.
+    paper2.setFill(); NSRect(x: 0, y: 0, width: CW, height: CH).fill()
+    NSGradient(starting: paper, ending: paper2)!.draw(in: NSRect(x: 0, y: 0, width: CW, height: H), angle: 90)
 
     // The glow behind OreCut's icon.
     NSGradient(colors: [gold.withAlphaComponent(0.42), gold.withAlphaComponent(0.14), gold.withAlphaComponent(0)],
@@ -55,7 +59,7 @@ func draw(scale: CGFloat) -> NSBitmapImageRep {
     head.lineWidth = 3; head.lineCapStyle = .round; head.lineJoinStyle = .round; head.stroke()
 
     NSGraphicsContext.current = nil
-    rep.size = NSSize(width: W, height: H)                                        // so the 2x file says 144 dpi
+    rep.size = NSSize(width: CW, height: CH)                                        // so the 2x file says 144 dpi
     return rep
 }
 
