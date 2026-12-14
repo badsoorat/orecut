@@ -230,7 +230,7 @@ body.home #home{display:flex}
 .pcard .ring circle.v{stroke:var(--acc);stroke-linecap:round}
 .pcard .ring em{font-style:normal;font-size:10px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .pcard .ring .ic{width:14px;height:14px;color:var(--acc);stroke-width:2.2}
-.pcard .more{position:absolute;top:8px;right:8px;width:28px;min-height:28px;height:28px;padding:0;border-radius:50%;background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:#fff;opacity:0;transition:opacity .15s}
+.pcard .more{position:absolute;top:8px;right:8px;width:28px;min-height:28px;height:28px;padding:0;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.42);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);color:#fff;opacity:0;transition:opacity .15s}
 .pcard .more:hover{background:rgba(0,0,0,.6)}
 .pcard:hover .more,.pcard:focus-within .more,.pcard .more[aria-expanded=true]{opacity:1}
 @media (prefers-reduced-motion:reduce){.pcard,.pcard:hover,.pmain:active{transform:none;transition:box-shadow .2s}}
