@@ -43,6 +43,11 @@ NEW="$DIST/OreCut.app.new"
 rm -rf "$NEW"
 mkdir -p "$NEW/Contents/MacOS" "$NEW/Contents/Resources/web" "$NEW/Contents/Resources/Licenses"
 cp "$BIN" "$NEW/Contents/MacOS/orecut"
+# Drop the debug map: it holds the builder's own folder paths (their user name), which must not ship.
+strip -S -x "$NEW/Contents/MacOS/orecut"
+if LC_ALL=C grep -aqF "$HOME" "$NEW/Contents/MacOS/orecut"; then
+  echo "The program still holds this Mac's home folder path: stopping." >&2; exit 1
+fi
 cp -R web/. "$NEW/Contents/Resources/web/"
 find "$NEW/Contents/Resources/web" -name .DS_Store -delete
 cp LICENSE "$NEW/Contents/Resources/Licenses/OreCut.txt"
