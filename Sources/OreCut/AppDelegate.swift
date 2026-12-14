@@ -73,24 +73,53 @@ import WebKit
 
     /// For testing a build: ORECUT_TEST=/path/check.js runs that script in the page (it may await; what it returns is
     /// written as JSON to /path/check.js.out) and saves a picture of the page to /path/check.js.png. Only from Terminal.
+    /// With ORECUT_TEST_FULLSCREEN=1 the window goes full screen first and the report adds what lies on top of the
+    /// header there; then the window leaves full screen and writes where its buttons sit to /path/check.js.exit.out.
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard let test = ProcessInfo.processInfo.environment["ORECUT_TEST"], !test.isEmpty,
-              let js = try? String(contentsOfFile: test, encoding: .utf8) else { return }
+        guard let test = ProcessInfo.processInfo.environment["ORECUT_TEST"], !test.isEmpty else { return }
+        if ProcessInfo.processInfo.environment["ORECUT_TEST_FULLSCREEN"] == "1" {
+            fullScreenTest = test
+            window.toggleFullScreen(nil)   // windowDidEnterFullScreen runs the test
+        } else {
+            runTest(test)
+        }
+    }
+    private var fullScreenTest: String?
+
+    private func runTest(_ test: String) {
+        guard let js = try? String(contentsOfFile: test, encoding: .utf8) else { return }
         web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { result in
             var text: String
             switch result {
             case .success(let v):
-                let data = try? JSONSerialization.data(withJSONObject: ["ok": v, "windowButtons": self.windowButtonReport()], options: [.fragmentsAllowed, .prettyPrinted])
+                var report: [String: Any] = ["ok": v, "windowButtons": self.windowButtonReport()]
+                if self.window.styleMask.contains(.fullScreen) { report["fullScreen"] = self.fullScreenReport() }
+                let data = try? JSONSerialization.data(withJSONObject: report, options: [.fragmentsAllowed, .prettyPrinted])
                 text = data.flatMap { String(data: $0, encoding: .utf8) } ?? "\(v)"
             case .failure(let e): text = "{\"error\": \(Self.jsString("\(e)"))}"
             }
             try? text.write(toFile: test + ".out", atomically: true, encoding: .utf8)
-            webView.takeSnapshot(with: nil) { image, _ in
+            self.web.takeSnapshot(with: nil) { image, _ in
                 if let tiff = image?.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
                     try? png.write(to: URL(fileURLWithPath: test + ".png"))
                 }
+                if self.fullScreenTest != nil { self.window.toggleFullScreen(nil) }   // windowDidExitFullScreen writes the rest
             }
         }
+    }
+
+    /// For ORECUT_TEST_FULLSCREEN: at the header's left, middle and right, the window on top should be this one (the
+    /// page), not a bar of the system's; the web view should reach the window's top.
+    private func fullScreenReport() -> [String: Any] {
+        let f = window.frame, y = f.maxY - Self.headerHeight / 2
+        let onTop = [f.minX + 40, f.midX, f.maxX - 40].map {
+            NSWindow.windowNumber(at: NSPoint(x: $0, y: y), belowWindowWithWindowNumber: 0) == window.windowNumber
+        }
+        let others = NSApp.windows.filter { $0 !== window && $0.isVisible }.map {
+            "\(type(of: $0)) \(NSStringFromRect($0.frame)) alpha \($0.alphaValue) ignoresMouse \($0.ignoresMouseEvents) seen \($0.occlusionState.contains(.visible))"
+        }
+        return ["headerOnTop": onTop, "toolbarShown": window.toolbar?.isVisible ?? false, "webGapAtTop": f.height - web.frame.maxY,
+                "window": NSStringFromRect(f), "screen": NSStringFromRect(window.screen?.frame ?? .zero), "otherWindows": others]
     }
 
     /// For ORECUT_TEST: where the close, minimise and zoom buttons sit (their middle should be the header's, 26 pt
@@ -125,8 +154,27 @@ import WebKit
 
     // MARK: Full screen
 
-    func windowWillEnterFullScreen(_ notification: Notification) { page("orecutMenu('fullscreen', true)") }
-    func windowDidExitFullScreen(_ notification: Notification) { page("orecutMenu('fullscreen', false)") }
+    // In full screen macOS moves the empty toolbar into a solid bar of its own over the top of the window, which hid
+    // the page's header and its buttons. Hidden there, the header shows; the window buttons come down with the menu bar.
+    func windowWillEnterFullScreen(_ notification: Notification) {
+        window.toolbar?.isVisible = false
+        page("orecutMenu('fullscreen', true)")
+    }
+    func windowWillExitFullScreen(_ notification: Notification) { window.toolbar?.isVisible = true }
+    func windowDidExitFullScreen(_ notification: Notification) {
+        window.toolbar?.isVisible = true
+        page("orecutMenu('fullscreen', false)")
+        if let test = fullScreenTest {   // ORECUT_TEST_FULLSCREEN: the buttons should be back in the header's middle
+            fullScreenTest = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                let data = try? JSONSerialization.data(withJSONObject: self.windowButtonReport(), options: [.prettyPrinted])
+                try? data?.write(to: URL(fileURLWithPath: test + ".exit.out"))
+            }
+        }
+    }
+    func windowDidEnterFullScreen(_ notification: Notification) {
+        if let test = fullScreenTest { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.runTest(test) } }
+    }
 
     // MARK: Menus
 
