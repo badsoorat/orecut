@@ -93,14 +93,17 @@ rm -rf "$NEW/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" "$NEW
 if [ "$SIGN_IDENTITY" != - ] && ! security find-identity -p codesigning | grep -qF "\"$SIGN_IDENTITY\""; then
   echo "No \"$SIGN_IDENTITY\" in the keychain: signing ad hoc (updates won't install over it)."; SIGN_IDENTITY=-
 fi
-# Hardened runtime only with the certificate: under it macOS loads only frameworks signed by the same signer, and an
-# ad hoc signature has no signer, so an ad hoc copy couldn't load Sparkle.
-RUNTIME=(--options runtime); [ "$SIGN_IDENTITY" = - ] && RUNTIME=()
+# Hardened runtime only with the certificate, and with resources/orecut.entitlements: a self-signed certificate has no
+# Apple Team ID, and without that entitlement the hardened runtime refuses to load Sparkle (the app quits at launch).
+# An ad hoc copy has no signer at all, so it is signed without the hardened runtime.
+RUNTIME=(--options runtime); ENTITLE=(--entitlements resources/orecut.entitlements)
+[ "$SIGN_IDENTITY" = - ] && RUNTIME=() && ENTITLE=()
 SPK="$NEW/Contents/Frameworks/Sparkle.framework/Versions/B"
 for part in "$SPK/Autoupdate" "$SPK/Updater.app" "$NEW/Contents/Frameworks/Sparkle.framework"; do
   codesign --force --sign "$SIGN_IDENTITY" --timestamp=none ${RUNTIME[@]+"${RUNTIME[@]}"} "$part"
 done
-codesign --force --sign "$SIGN_IDENTITY" --timestamp=none ${RUNTIME[@]+"${RUNTIME[@]}"} --identifier io.github.badsoorat.orecut "$NEW"
+codesign --force --sign "$SIGN_IDENTITY" --timestamp=none ${RUNTIME[@]+"${RUNTIME[@]}"} ${ENTITLE[@]+"${ENTITLE[@]}"} \
+  --identifier io.github.badsoorat.orecut "$NEW"
 codesign --verify --deep --strict "$NEW"
 
 rm -rf "$DIST/OreCut.app"
