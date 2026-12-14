@@ -296,6 +296,7 @@ function load(p, e, s) {                  // show project p with edits e; s: the
   dropFiles();
   if (s) for (const f of s.files) files.set(f.name, f.file);
   fileState = s ? 'idle' : (p.path ? 'missing' : 'idle');
+  if (appMode) call('watch', {path: s ? s.path : ''}).catch(() => {});   // clips added or removed later show up by themselves
   delete v.dataset.k;
   const k = keep && byKey.has(keep.k) ? keep.k : firstClip();
   open(k, keep && k === keep.k ? keep.t : 0);
@@ -304,6 +305,31 @@ function load(p, e, s) {                  // show project p with edits e; s: the
   const doc = parseDoc(s.doc);
   if (p.backupOld || (doc ? (E.savedAt || '') > (doc.savedAt || '') : hasWork(E))) { unsaved = true; saveFile(); }
   else { unsaved = false; fileState = 'ok'; showSave(); }
+}
+let rereading = 0;                        // 1: reading the folder again; 2: and it changed again meanwhile
+async function refreshFolder() {          // the app saw the open project's folder change: read it again, keep the screen as it is
+  const p = P;
+  if (!appMode || !p || !p.path) return;
+  if (rereading) { rereading = 2; return; }
+  rereading = 1;
+  let s = null; try { s = await call('scan', {path: p.path}); } catch (e) {}
+  const again = rereading === 2; rereading = 0;
+  if (s && P === p && !document.body.classList.contains('home')) {
+    // Same name and size: the same clip; keep a length the player found when the file's header had none.
+    const had = new Map(M.map(c => [c.name, c]));
+    const next = s.files.map(f => { const o = had.get(f.name); return [f.name, !+f.dur && o && o.size === f.size ? o.dur : f.dur, f.rec, f.size]; });
+    const sig = fs => fs.map(([n, d, , z]) => n + '|' + z + '|' + r2(+d || 0)).sort().join('\n');
+    if (sig(next) !== sig(fileList()) || s.files.some(f => files.get(f.name) !== f.file)) {
+      p.files = next;
+      setClips(next.map(([name, dur, rec, size]) => ({name, dur, rec, size})));
+      dropFiles(); for (const f of s.files) files.set(f.name, f.file);
+      normalize(); summarize(p, E); saveRegistry();
+      if (hasWork(E)) { dirty.add('meta/files'); mirror(); schedule(); }   // the save file's clip list too; a folder with nothing marked gets no save file
+      if (byKey.has(cur)) renderAll();
+      else { v.pause(); v.removeAttribute('src'); delete v.dataset.k; v.load(); cur = null; sel = null; open(firstClip(), 0); }   // the clip on screen went away: the next to review
+    }
+  }
+  if (again) refreshFolder();
 }
 async function openFolder(dir, want) {    // the app: a folder picked, dragged in, or found again for project `want`
   let s;
@@ -406,26 +432,31 @@ function setInert(on) { for (const el of [$('ehead'), document.querySelector('ma
 function showHome() {
   flush(); stopStory(); v.pause(); setKeys(false);
   try { localStorage.removeItem(LSLAST); } catch (x) {}   // the next start opens where this one left off: here
+  if (appMode) call('watch', {path: ''}).catch(() => {});
   document.body.classList.add('home'); setInert(true); renderHome(); renderNote(); sendState(); wantCover();
   const f = $('plist').querySelector('.pmain, .pnew'); if (f) f.focus({preventScroll: true});
 }
 function hideHome() { document.body.classList.remove('home'); setInert(false); sendState(); }
 function renderHome() {
   $('plist').innerHTML = projects.map(p => {
-    // The card: the picture fills it; name, size and when it was opened sit on a glass strip with a progress ring.
+    // The card: the picture fills it; name, length and when it was opened sit on a glass strip with a pill that says
+    // how many clips are reviewed ("12/186"; a tick when all are); a line along the card's foot shows how far along.
     const big = covers.get(p.id), cov = (big && (p.cover || []).includes(big.k) ? big.src : '') || (p.cover || []).map(k => thumbs.get(k)).find(Boolean), total = p.total || 0, done = Math.min(p.done || 0, total);
-    const C = 2 * Math.PI * 15, dash = total ? r2(done / total * C) : 0, all = total && done === total;
-    const meta = [total + (total === 1 ? ' clip' : ' clips'), p.len ? (p.len < 60 ? fmtLen(p.len) : fmtH(p.len)) : '', fmtAgo(p.opened)].filter(Boolean).join(' · ');
+    const fill = total ? r2(done / total * 100) : 0, all = total && done === total;
+    const meta = [p.len ? (p.len < 60 ? fmtLen(p.len) : fmtH(p.len)) : '', fmtAgo(p.opened)].filter(Boolean).join(' · ');   // the clip count is in the pill
     return '<div class="pcard" data-id="' + esc(p.id) + '"><button type="button" class="pmain" data-open="' + esc(p.id) + '" aria-label="' + esc(p.name + ', ' + done + ' of ' + total + ' clips reviewed') + '">'
       + '<span class="th">' + (cov ? '<img alt="" src="' + cov + '">' : '<svg class="ic" viewBox="0 0 24 24"><use href="#i-folder"/></svg>') + '</span>'
       + (p.parts ? '<span class="chip">' + ic('film') + p.parts + ' in story</span>' : '')
       + '<span class="pi"><span class="pt"><b>' + esc(p.name) + '</b><small>' + esc(meta) + '</small></span>'
-      + '<span class="ring' + (all ? ' all' : '') + '" title="' + done + ' of ' + total + ' reviewed"><svg class="rg" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/>' + (dash ? '<circle class="v" cx="18" cy="18" r="15" stroke-dasharray="' + dash + ' ' + r2(C) + '"/>' : '') + '</svg>'
-      + (all ? ic('check') : '<em>' + done + '/' + total + '</em>') + '</span></span></button>'
+      + '<span class="pill' + (all ? ' all' : '') + '" title="' + done + ' of ' + total + ' reviewed">'
+      + (all ? ic('check') + '<em>' + total + '</em>' : '<em>' + done + '/' + total + '</em>') + '</span></span>'
+      + '<span class="bar' + (all ? ' all' : '') + '" aria-hidden="true"><i style="width:' + fill + '%"></i></span></button>'
       + '<button type="button" class="more" data-more="' + esc(p.id) + '" aria-label="More for ' + esc(p.name) + '" title="More">' + ic('more', 1) + '</button></div>';
   }).join('') + (projects.length ? '' : '<button type="button" class="pnew" data-new>' + ic('plus') + '<span>New project…</span><small>' + (appMode ? 'Choose a folder of clips, or drag one here. Your work is saved inside it.' : 'Choose a folder of clips.') + '</small></button>');
 }
 const reveal = path => call('reveal', {path}).catch(e => toast('Couldn’t show the folder (' + errCode(e) + ').', 'err'));
+// The project's save file in its folder; a folder with nothing marked yet has none, so then the folder itself.
+const revealProject = p => call('reveal', {path: p.path + '/' + SAVE_NAME}).catch(() => reveal(p.path));
 const projMenu = p => [
   {label: 'Open', icon: 'open', run: () => openProject(p)},
   appMode && p.path ? {label: 'Show in Finder', icon: 'folder', run: () => reveal(p.path)} : null,
@@ -453,7 +484,7 @@ async function removeProject(p) {
 }
 $('pname').addEventListener('click', () => showMenu($('pname'), [
   {label: 'All projects', icon: 'grid', run: showHome},
-  appMode && P && P.path ? {label: 'Show in Finder', icon: 'folder', run: () => reveal(P.path + '/' + SAVE_NAME).catch(() => {})} : null,
+  appMode && P && P.path ? {label: 'Show in Finder', icon: 'folder', run: () => revealProject(P)} : null,
   '-',
   {label: appMode ? 'Open another folder…' : 'Choose another folder…', icon: 'fplus', run: pickDir}
 ].filter(Boolean)));
@@ -539,11 +570,12 @@ if (appMode) {
 window.orecutMenu = (cmd, arg) => {
   const busy = !$('sheet').hidden;
   if (cmd === 'fullscreen') { document.body.classList.toggle('fs', !!arg); sendDrag(); return; }
+  if (cmd === 'folder-changed') { refreshFolder(); return; }
   if (busy) return;
   if (cmd === 'open') pickDir();
   else if (cmd === 'folder') openFolder(arg);
   else if (cmd === 'home') showHome();
-  else if (cmd === 'reveal' && P && P.path) reveal(P.path + '/' + SAVE_NAME).catch(() => reveal(P.path));
+  else if (cmd === 'reveal' && P && P.path) revealProject(P);
   else if (cmd === 'copy' && P && !noVids()) $('copy').click();
   else if (cmd === 'undo' || cmd === 'redo') {
     if (typingNow()) document.execCommand(cmd);

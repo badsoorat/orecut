@@ -8,6 +8,9 @@ import WebKit
     weak var web: OreCutWebView?
     /// The page's state, for the menus: project open, folder known, undo/redo possible, typing in a field.
     private(set) var state: [String: Any] = [:]
+    /// The open project's folder, watched so the page hears when clips come or go.
+    private var watcher: FolderWatch?
+    private var settle: DispatchWorkItem?
 
     struct Failure: Error { let code: String }
 
@@ -34,6 +37,9 @@ import WebKit
             background(replyHandler) { try FileManager.default.moveItem(atPath: from, toPath: to); return true }
         case "exists":
             replyHandler(FileManager.default.fileExists(atPath: str("path")), nil)
+        case "watch":                       // the open project's folder; "" when none is open
+            watch(str("path"))
+            replyHandler(true, nil)
         case "reveal":
             let url = URL(fileURLWithPath: str("path"))
             if FileManager.default.fileExists(atPath: url.path) { NSWorkspace.shared.activateFileViewerSelecting([url]); replyHandler(true, nil) }
@@ -68,9 +74,30 @@ import WebKit
     }
 
     /// The list of projects, kept by the app as well as by the page, so it survives the web view's storage being cleared.
+    /// For testing a build: ORECUT_LIST=/path/projects.json keeps a test copy's list apart from the real one.
     nonisolated static var listFile: URL {
+        if let test = ProcessInfo.processInfo.environment["ORECUT_LIST"], !test.isEmpty { return URL(fileURLWithPath: test) }
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return base.appendingPathComponent("OreCut", isDirectory: true).appendingPathComponent("projects.json")
+    }
+
+    /// Watches one folder at a time. Changes come in bursts (a clip being copied keeps changing), so the page hears
+    /// once, when the folder has been quiet for a moment.
+    private func watch(_ path: String) {
+        watcher?.stop(); watcher = nil
+        settle?.cancel(); settle = nil
+        guard !path.isEmpty else { return }
+        watcher = FolderWatch(path: path) { [weak self] in
+            MainActor.assumeIsolated {   // FolderWatch calls back on the main queue
+                guard let self else { return }
+                self.settle?.cancel()
+                let tell = DispatchWorkItem { [weak self] in
+                    MainActor.assumeIsolated { _ = self?.web?.evaluateJavaScript("window.orecutMenu && orecutMenu('folder-changed')", completionHandler: nil) }
+                }
+                self.settle = tell
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: tell)
+            }
+        }
     }
 
     private func pick(message: String, at: String?, reply: @escaping @MainActor @Sendable (Any?, String?) -> Void) {

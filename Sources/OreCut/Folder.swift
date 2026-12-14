@@ -1,3 +1,4 @@
+import CoreServices
 import Foundation
 
 /// A folder of clips: its videos (with length and recording time from each file's own header) and its save file.
@@ -47,6 +48,48 @@ enum Folder {
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f.string(from: d)
     }
+}
+
+/// Watches a project's folder, subfolders too, and calls back on the main queue when a clip or a folder in it is
+/// added, removed, renamed or written to. The save file, hidden files and other files don't count.
+final class FolderWatch {
+    private var stream: FSEventStreamRef?
+    private let root: String
+    private let changed: () -> Void
+
+    init?(path: String, changed: @escaping () -> Void) {
+        root = URL(fileURLWithPath: path).standardizedFileURL.path
+        self.changed = changed
+        var context = FSEventStreamContext(version: 0, info: nil, retain: nil, release: nil, copyDescription: nil)
+        context.info = Unmanaged.passUnretained(self).toOpaque()
+        let callback: FSEventStreamCallback = { _, info, count, paths, flags, _ in
+            guard let info, let list = Unmanaged<CFArray>.fromOpaque(paths).takeUnretainedValue() as? [String] else { return }
+            let me = Unmanaged<FolderWatch>.fromOpaque(info).takeUnretainedValue()
+            if (0..<min(count, list.count)).contains(where: { me.counts(list[$0], flags[$0]) }) { me.changed() }
+        }
+        let options = FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes)
+        guard let s = FSEventStreamCreate(nil, callback, &context, [root] as CFArray,
+                                          FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.5, options) else { return nil }
+        stream = s
+        FSEventStreamSetDispatchQueue(s, .main)
+        guard FSEventStreamStart(s) else { stop(); return nil }
+    }
+
+    private func counts(_ path: String, _ flag: FSEventStreamEventFlags) -> Bool {
+        let url = URL(fileURLWithPath: path)
+        if url.lastPathComponent.hasPrefix(".") { return false }              // hidden files, "._" copies, temporary saves
+        if flag & FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsDir) != 0 {
+            return url.standardizedFileURL.path != root                       // a folder of clips moved in or out
+        }
+        return Folder.videoTypes.contains(url.pathExtension.lowercased())
+    }
+
+    func stop() {
+        guard let s = stream else { return }
+        FSEventStreamStop(s); FSEventStreamInvalidate(s); FSEventStreamRelease(s)
+        stream = nil
+    }
+    deinit { stop() }
 }
 
 /// Length and recording time from a QuickTime/MP4 file's movie header (mvhd), without opening the video.
