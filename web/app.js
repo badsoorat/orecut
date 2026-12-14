@@ -405,6 +405,7 @@ document.addEventListener('drop', e => {
 function setInert(on) { for (const el of [$('ehead'), document.querySelector('main'), $('story')]) el.inert = on; }
 function showHome() {
   flush(); stopStory(); v.pause(); setKeys(false);
+  try { localStorage.removeItem(LSLAST); } catch (x) {}   // the next start opens where this one left off: here
   document.body.classList.add('home'); setInert(true); renderHome(); renderNote(); sendState(); wantCover();
   const f = $('plist').querySelector('.pmain, .pnew'); if (f) f.focus({preventScroll: true});
 }
